@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { FieldError, Text, TextField } from "react-aria-components"
+import { useState } from "react"
+import { FieldError, TextField } from "react-aria-components"
 
+import { FieldHelp, type HelpProps } from "@/components/form/field-help"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { parseINR } from "@/lib/money"
@@ -37,11 +38,11 @@ function readAmount(text: string): Parsed {
 export function MoneyField({
   label,
   description,
+  example,
   value,
   onChange,
-}: {
+}: HelpProps & {
   label: string
-  description?: ReactNode
   /** Paise. */
   value: number
   onChange: (paise: number) => void
@@ -87,11 +88,7 @@ export function MoneyField({
         </span>
         <Input className="h-10 pl-7 tabular-nums" placeholder="0" />
       </div>
-      {description && (
-        <Text slot="description" className="text-sm text-muted-foreground">
-          {description}
-        </Text>
-      )}
+      <FieldHelp description={description} example={example} />
       <FieldError className="text-sm text-destructive">{error}</FieldError>
     </TextField>
   )

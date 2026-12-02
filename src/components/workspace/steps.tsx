@@ -14,6 +14,7 @@ import {
 
 import { Callout } from "@/components/callout"
 import { CheckboxField, ChoiceCards } from "@/components/form/choice-cards"
+import { FieldHelp } from "@/components/form/field-help"
 import { MoneyField } from "@/components/form/money-field"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -21,43 +22,50 @@ import { formatINR } from "@/lib/money"
 import { RENT_CITIES, type AgeGroup, type RentCity, type TaxInput } from "@/lib/tax/input"
 import type { ComputeResult } from "@/lib/tax/result"
 
+// Every field has a plain-English description (what it is, where to find it) and a worked
+// example with numbers. Avoid legal wording; when a section number helps someone match their
+// Form 16, put it in brackets after the plain name.
+
 export type StepId = "about" | "salary" | "rent" | "other-income" | "deductions" | "taxes-paid" | "result"
 
 export const STEPS: { id: StepId; title: string; intro: string; icon: LucideIcon }[] = [
   {
     id: "about",
     title: "About you",
-    intro: "A couple of quick questions so we use the right tax slabs.",
+    intro: "A quick question so we use the right tax rates for you.",
     icon: UserRound,
   },
   {
     id: "salary",
     title: "Salary",
-    intro: "Copy these from Form 16 Part B, which your employer gives you by mid-June.",
+    intro:
+      "Keep your Form 16 handy. It's the yearly salary certificate your employer gives you by mid-June. Part B has the salary breakup.",
     icon: Briefcase,
   },
   {
     id: "rent",
     title: "Rent and allowances",
-    intro: "Rent can cut your tax a lot in the old regime. We work out the HRA exemption for you.",
+    intro: "Paying rent can cut your tax a lot in the old regime. We work out the tax-free part for you.",
     icon: Home,
   },
   {
     id: "other-income",
     title: "Other income",
-    intro: "Interest and dividends are taxable too. Your AIS on the tax portal lists them.",
+    intro:
+      "Bank interest and dividends are taxed too. Your AIS (Annual Information Statement) on the income tax website lists all of them.",
     icon: PiggyBank,
   },
   {
     id: "deductions",
     title: "Deductions",
-    intro: "These lower your tax in the old regime only. Fill them in anyway so we can compare both fairly.",
+    intro:
+      "Money you invested or spent that the old regime lets you subtract from your income. The new regime ignores most of these, but fill them in so we can compare both fairly.",
     icon: HandCoins,
   },
   {
     id: "taxes-paid",
     title: "Taxes already paid",
-    intro: "Tax already cut from your salary and elsewhere. This decides your refund.",
+    intro: "Tax that was already paid for you during the year. This decides whether you get a refund or still owe something.",
     icon: Receipt,
   },
   {
@@ -97,14 +105,16 @@ export function AboutStep({ input, update }: StepProps) {
     <div className="flex flex-col gap-6">
       <ChoiceCards
         label="How old were you on 31 March 2026?"
-        description="Senior citizens get a higher tax-free limit in the old regime."
+        description="People aged 60 or more pay less tax in the old regime."
+        example="Born in 1965? You were 60 or 61 on that date, so pick 60 to 79."
         options={AGE_OPTIONS}
         value={input.ageGroup}
         onChange={(ageGroup) => update((i) => ({ ...i, ageGroup }))}
       />
       <Callout title="What this version covers">
-        Residents of India with salary, interest and dividend income, for FY 2025-26. Capital gains,
-        rental income and freelance income are coming in later updates.
+        People living in India with income from salary, bank interest and dividends, for the year April 2025
+        to March 2026. Profit from selling shares or property, rent you earn, and freelance income are coming
+        in later updates.
       </Callout>
     </div>
   )
@@ -114,37 +124,42 @@ export function SalaryStep({ input, update }: StepProps) {
   const patch = usePatch(update)
   const s = input.salary
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <MoneyField
-        label="Gross salary"
+        label="Total salary for the year (gross salary)"
         value={s.gross}
         onChange={(gross) => patch("salary", { gross })}
-        description="Form 16 Part B, the 'Gross salary' total. It already includes allowances like HRA and LTA."
+        description="Everything your employer paid you in the year before any tax or PF was cut, including allowances and bonus. Form 16 Part B calls it 'Gross Salary'."
+        example="₹1,00,000 a month plus a ₹1,00,000 bonus → enter 13,00,000."
       />
       <MoneyField
-        label="Basic salary + DA for the year"
+        label="Basic pay for the year (plus DA, if you get it)"
         value={s.basicDa}
         onChange={(basicDa) => patch("salary", { basicDa })}
-        description="Add up basic pay and dearness allowance from your payslips. We need it for the HRA and NPS limits."
+        description="Basic pay is the fixed core of your salary, shown on every payslip. DA (dearness allowance) is paid mostly by government employers. We need this to work out your rent and NPS limits."
+        example="Payslip shows Basic ₹40,000 a month and no DA → enter 4,80,000."
       />
       <MoneyField
-        label="Employer's contribution to your NPS"
+        label="Your employer's contribution to your NPS"
         value={input.employerNps}
         onChange={(employerNps) => update((i) => ({ ...i, employerNps }))}
-        description="Shown in payslips or Form 16 under section 80CCD(2). Leave empty if your employer doesn't pay into NPS. It lowers tax in both regimes."
+        description="Money your employer puts into your NPS pension account on top of your salary. Payslips may call it 'Employer NPS'; Form 16 lists it under 80CCD(2). It lowers tax in both regimes. Leave empty if there's none."
+        example="Your employer adds ₹4,000 a month to your NPS → enter 48,000."
       />
       <CheckboxField
         isSelected={s.governmentEmployer}
         onChange={(governmentEmployer) => patch("salary", { governmentEmployer })}
+        description="This raises the old-regime NPS limit from 10% to 14% of your basic pay."
+        example="Working for a private company or a public-sector bank? Leave it unticked."
       >
         My employer is the Central or a State Government
-        <span className="block text-muted-foreground">Raises the old-regime NPS limit from 10% to 14% of basic + DA.</span>
       </CheckboxField>
       <MoneyField
         label="Professional tax"
         value={s.professionalTax}
         onChange={(professionalTax) => patch("salary", { professionalTax })}
-        description="Form 16 Part B, 'Tax on employment u/s 16(iii)'. Usually ₹2,500 or less. Counts in the old regime only."
+        description="A small state tax on jobs, cut from your salary in states like Maharashtra and Karnataka. Form 16 Part B calls it 'Tax on employment'. It counts in the old regime only."
+        example="₹200 cut from your salary every month → enter 2,400."
       />
     </div>
   )
@@ -169,7 +184,7 @@ export function RentStep({ input, result, update }: StepProps) {
   const s = input.salary
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <ChoiceCards
         label="Did you live in a rented home during the year?"
         options={[
@@ -183,18 +198,20 @@ export function RentStep({ input, result, update }: StepProps) {
         }}
       />
       {paysRent && (
-        <div className="flex flex-col gap-5 rounded-lg border p-4">
+        <div className="flex flex-col gap-6 rounded-lg border p-4">
           <MoneyField
-            label="HRA received from your employer"
+            label="House rent allowance (HRA) from your employer"
             value={input.hra.received}
             onChange={(received) => patch("hra", { received })}
-            description="Total house rent allowance for the year, from payslips or Form 16."
+            description="The rent allowance part of your salary for the whole year. Your payslip shows it as 'HRA'."
+            example="Payslip shows HRA ₹20,000 a month → enter 2,40,000."
           />
           <MoneyField
             label="Rent you paid for the year"
             value={input.hra.rentPaid}
             onChange={(rentPaid) => patch("hra", { rentPaid })}
-            description="Keep rent receipts. If rent is over ₹1 lakh a year, you also need your landlord's PAN."
+            description="Only the rent: not the security deposit or electricity bills. Keep your rent receipts. If the year's rent is over ₹1 lakh, you also need your landlord's PAN."
+            example="₹25,000 a month for all 12 months → enter 3,00,000."
           />
           <Select
             value={input.hra.city}
@@ -207,6 +224,10 @@ export function RentStep({ input, result, update }: StepProps) {
             <SelectTrigger className="h-10">
               <SelectValue />
             </SelectTrigger>
+            <FieldHelp
+              description="Delhi, Mumbai, Kolkata and Chennai get a bigger tax-free amount (50% of basic pay instead of 40%)."
+              example="Rented in Noida or Gurugram? Pick Somewhere else: only the city itself counts."
+            />
             <SelectContent>
               {RENT_CITIES.map((city) => (
                 <SelectItem key={city} id={city}>
@@ -216,33 +237,36 @@ export function RentStep({ input, result, update }: StepProps) {
             </SelectContent>
           </Select>
           {input.hra.received > 0 && s.basicDa === 0 && (
-            <Callout tone="warning">Add your basic salary + DA in the Salary step to work out the HRA exemption.</Callout>
+            <Callout tone="warning">Add your basic pay in the Salary step so we can work out the tax-free part.</Callout>
           )}
           {hraExempt !== null && hraExempt > 0 && (
             <p className="rounded-lg bg-success-soft p-3 text-sm">
-              <span className="font-medium">HRA exemption: {formatINR(hraExempt)}</span>{" "}
+              <span className="font-medium">Tax-free part of your HRA: {formatINR(hraExempt)}</span>{" "}
               <span className="text-muted-foreground">(old regime only)</span>
             </p>
           )}
         </div>
       )}
       <MoneyField
-        label="Leave travel concession (LTA) exempt"
+        label="Leave travel allowance (LTA) you claimed tax-free"
         value={s.lta}
         onChange={(lta) => patch("salary", { lta })}
-        description="The LTA exemption under section 10(5) shown in Form 16. Old regime only."
+        description="Travel allowance your employer paid tax-free for a trip within India, after you showed them tickets. Form 16 Part B lists it under 'section 10(5)'. Old regime only."
+        example="You submitted ₹30,000 of train tickets for a family trip, and Form 16 shows ₹30,000 exempt → enter 30,000."
       />
       <MoneyField
-        label="Other allowances exempt in the old regime"
+        label="Other tax-free allowances (old regime)"
         value={s.otherExemptOldRegime}
         onChange={(otherExemptOldRegime) => patch("salary", { otherExemptOldRegime })}
-        description="Any other section 10 exemptions in Form 16, like children's education allowance."
+        description="Any other allowance Form 16 lists as exempt under section 10. Don't repeat HRA or LTA here."
+        example="Form 16 shows children's education allowance of ₹2,400 as exempt → enter 2,400."
       />
       <MoneyField
-        label="Gratuity or leave encashment exempt"
+        label="Tax-free gratuity or leave encashment"
         value={s.exemptBothRegimes}
         onChange={(exemptBothRegimes) => patch("salary", { exemptBothRegimes })}
-        description="Only if you retired or left a job and received these. Exempt in both regimes. Most people leave this empty."
+        description="Only if you retired or left a job and were paid gratuity or unused leave. Enter the tax-free part your Form 16 shows. Most people leave this empty."
+        example="You left a job after 6 years and Form 16 shows ₹1,50,000 of gratuity as exempt → enter 1,50,000."
       />
     </div>
   )
@@ -252,30 +276,34 @@ export function OtherIncomeStep({ input, update }: StepProps) {
   const patch = usePatch(update)
   const o = input.otherIncome
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <MoneyField
         label="Savings account interest"
         value={o.savingsInterest}
         onChange={(savingsInterest) => patch("otherIncome", { savingsInterest })}
-        description="Interest from all your savings accounts. Your bank's interest certificate or AIS shows it."
+        description="Interest all your savings accounts paid during the year. Add up every bank. Your AIS or bank passbook shows it."
+        example="₹6,500 from one bank and ₹3,000 from another → enter 9,500."
       />
       <MoneyField
         label="Fixed and recurring deposit interest"
         value={o.depositInterest}
         onChange={(depositInterest) => patch("otherIncome", { depositInterest })}
-        description="FDs, RDs and post office deposits. Banks report this in your AIS."
+        description="Interest earned this year on FDs, RDs and post office deposits, even if it was added back to the deposit instead of paid out. Banks report it in your AIS."
+        example="An FD of ₹2,00,000 at 7% a year → about 14,000."
       />
       <MoneyField
         label="Dividends"
         value={o.dividends}
         onChange={(dividends) => patch("otherIncome", { dividends })}
-        description="From shares and mutual funds. AIS lists every dividend."
+        description="Money companies and mutual funds paid you out of their profits. Enter the amount before any tax was cut. AIS lists every dividend."
+        example="Two companies paid you ₹800 and ₹1,200 → enter 2,000."
       />
       <MoneyField
         label="Any other income"
         value={o.other}
         onChange={(other) => patch("otherIncome", { other })}
-        description="Taxed at slab rates, like interest on an income tax refund."
+        description="Anything else taxed at normal rates, like interest the tax department paid on your refund. Don't include profit from selling shares or property."
+        example="AIS shows ₹1,150 interest on last year's tax refund → enter 1,150."
       />
     </div>
   )
@@ -285,31 +313,35 @@ export function DeductionsStep({ input, update }: StepProps) {
   const patch = usePatch(update)
   const d = input.deductions
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <MoneyField
-        label="80C investments and payments"
+        label="Tax-saving investments and payments (80C)"
         value={d.sec80C}
         onChange={(sec80C) => patch("deductions", { sec80C })}
-        description="PF from your salary, PPF, ELSS funds, life insurance, home loan principal, children's tuition fees, tax-saver FDs. Enter the full total; we apply the ₹1,50,000 limit."
+        description="Add up: PF cut from your salary, PPF, ELSS mutual funds, life insurance premiums, the principal part of home loan EMIs, children's school tuition fees and 5-year tax-saver FDs. Enter the full total; we apply the ₹1,50,000 limit."
+        example="PF ₹57,600 + life insurance ₹25,000 + school fees ₹40,000 → enter 1,22,600."
       />
       <MoneyField
-        label="Your own extra NPS contribution"
+        label="Your own extra NPS contribution (80CCD(1B))"
         value={d.sec80CCD1B}
         onChange={(sec80CCD1B) => patch("deductions", { sec80CCD1B })}
-        description="Section 80CCD(1B), on top of 80C. Up to ₹50,000."
+        description="Money you put into your NPS pension account yourself, not your employer's share. Up to ₹50,000, on top of the 80C limit."
+        example="You paid ₹50,000 into NPS yourself in March → enter 50,000."
       />
       <MoneyField
-        label="Health insurance for you, spouse and children"
+        label="Health insurance for you, your spouse and children (80D)"
         value={d.healthSelf}
         onChange={(healthSelf) => patch("deductions", { healthSelf })}
-        description="Premiums plus preventive check-ups (up to ₹5,000). Limit ₹25,000, or ₹50,000 if you're 60 or older."
+        description="Premiums you paid yourself (not your employer), plus up to ₹5,000 of health check-ups. Premiums paid in cash don't count. Limit ₹25,000, or ₹50,000 if you're 60 or older."
+        example="Family policy ₹18,000 + a ₹3,000 health check-up → enter 21,000."
       />
       <div className="flex flex-col gap-3">
         <MoneyField
-          label="Health insurance for your parents"
+          label="Health insurance for your parents (80D)"
           value={d.healthParents}
           onChange={(healthParents) => patch("deductions", { healthParents })}
-          description="Premiums you paid for your parents. Limit ₹25,000, or ₹50,000 if either is 60 or older."
+          description="Premiums you paid for your parents' health insurance. Limit ₹25,000, or ₹50,000 if either parent is 60 or older."
+          example="You paid ₹32,000 for your parents' policy and your father is 64 → enter 32,000 and tick the box below."
         />
         <CheckboxField
           isSelected={d.parentsSenior}
@@ -319,22 +351,25 @@ export function DeductionsStep({ input, update }: StepProps) {
         </CheckboxField>
       </div>
       <MoneyField
-        label="Home loan interest (house you live in)"
+        label="Home loan interest for the house you live in"
         value={input.houseProperty.selfOccupiedInterest}
         onChange={(selfOccupiedInterest) => patch("houseProperty", { selfOccupiedInterest })}
-        description="Interest only, not principal (principal goes in 80C). From your bank's certificate. Up to ₹2,00,000."
+        description="Only the interest part of your EMIs, from your bank's yearly interest certificate. The principal part goes in 80C above. Limit ₹2,00,000."
+        example="The certificate shows ₹2,35,000 interest → enter 2,35,000; we apply the limit."
       />
       <MoneyField
-        label="Education loan interest"
+        label="Education loan interest (80E)"
         value={d.sec80E}
         onChange={(sec80E) => patch("deductions", { sec80E })}
-        description="Section 80E: interest on a loan for higher studies for you, your spouse or children. No upper limit."
+        description="Interest paid on a loan for higher studies for you, your spouse or your children. Only the interest counts, and there's no upper limit."
+        example="The bank's certificate shows ₹48,000 interest paid → enter 48,000."
       />
       <MoneyField
-        label="Donations (80G deduction)"
+        label="Donations to registered charities (80G)"
         value={d.sec80G}
         onChange={(sec80G) => patch("deductions", { sec80G })}
-        description="The deduction amount, not the donation: 100% or 50% depending on the charity, as shown on its receipt."
+        description="Enter the amount you can deduct, not always the full donation: some charities allow 100%, others 50%. The receipt says which. Cash donations over ₹2,000 don't count."
+        example="You gave ₹10,000 to a charity whose receipt says 50% → enter 5,000."
       />
     </div>
   )
@@ -344,24 +379,27 @@ export function TaxesPaidStep({ input, update }: StepProps) {
   const patch = usePatch(update)
   const t = input.taxesPaid
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <MoneyField
-        label="Tax deducted by your employer"
+        label="Tax your employer already cut (TDS on salary)"
         value={t.tdsSalary}
         onChange={(tdsSalary) => patch("taxesPaid", { tdsSalary })}
-        description="Form 16 Part A, total tax deducted. Add it up if you had more than one employer."
+        description="TDS means 'tax deducted at source': tax cut from your salary before you got it. Form 16 Part A shows the year's total. Had two employers? Add both."
+        example="Form 16 Part A shows total tax deducted ₹84,500 → enter 84,500."
       />
       <MoneyField
-        label="Other TDS and TCS"
+        label="Other tax already cut (TDS and TCS)"
         value={t.tdsOther}
         onChange={(tdsOther) => patch("taxesPaid", { tdsOther })}
-        description="Tax deducted by banks and others. Form 26AS or AIS shows it."
+        description="Tax a bank cut from your FD interest, or tax collected when you bought a car or sent money abroad (TCS). Form 26AS or AIS lists each one."
+        example="Your bank cut 10% of ₹60,000 FD interest → enter 6,000."
       />
       <MoneyField
-        label="Advance or self-assessment tax"
+        label="Tax you paid yourself (advance or self-assessment tax)"
         value={t.advanceTax}
         onChange={(advanceTax) => patch("taxesPaid", { advanceTax })}
-        description="Tax you paid yourself through challan 280 for this year."
+        description="Tax you paid online for this year using challan 280, for example in March or just before filing. Your challan receipt or Form 26AS shows it."
+        example="You paid ₹12,000 online in March 2026 → enter 12,000."
       />
     </div>
   )

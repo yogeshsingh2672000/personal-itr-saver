@@ -1,6 +1,6 @@
 # Saving on ITR: Requirements
 
-Version 0.4, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
+Version 0.5, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
 
 ## Goal
 Make income tax return (ITR) filing easy for salaried employees and claim every legal tax saving, in whichever regime is cheaper.
@@ -53,6 +53,12 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 - **Green:** clearly settled in law.
 - **Amber:** legal but often questioned by the tax department. Choosing one shows a slight warning plus a checklist of the documents to keep.
 - The platform never suggests anything that needs fake or unprovable documents.
+- **Hacker mode** (a switch for each user, off by default):
+  - The savings finder cares only about the rupees saved. It ignores how likely a claim is to get a notice from the tax department.
+  - Amber suggestions are ranked and applied like Green ones, without the warning step.
+  - The document checklist still shows, folded away: if a notice does come, the documents are what win it.
+  - It still only claims what actually happened. A made-up claim isn't a saving: the department reverses it and adds a penalty of 200% of the tax (section 270A).
+  - The mismatch check stays on. Income the department already knows about (AIS, 26AS) is added back automatically, with interest, if it's left out.
 
 ### 5. Mismatch check
 - Before filing, compares the return with AIS, 26AS and Form 16.
@@ -81,6 +87,7 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 ## Look and feel
 - **Themes:** light and dark, switchable. The default follows the system setting.
 - **Engaging UI:** entering values should never feel boring. That means short steps, live tax and savings updates, plain-English help and subtle motion.
+- **Plain English with examples:** no legal wording. Every field explains what it is and where to find the number, and gives a worked example with numbers. The result explains every line of the calculation.
 - **Keyboard access:** the main flows work with the keyboard alone. The aim is most of WCAG 2.2 AA, not necessarily all of it.
 - **Responsive:** works on phones, tablets and desktops. On a phone, the tax summary stays visible in a bar at the bottom of the screen.
 

@@ -90,7 +90,12 @@ test/stubs/             stand-ins used only by tests
   - the amount it saves
   - its conditions
   - for amber ones, a checklist of the documents to keep
-- Choosing an amber suggestion shows a slight warning before it's applied.
+- Choosing an amber suggestion shows a slight warning before it's applied (except in hacker mode).
+- **Hacker mode.** A per-user switch, off by default, stored in the vault.
+  - Ranks suggestions only by rupees saved and ignores how likely a claim is to draw a notice.
+  - Applies amber suggestions like green ones, with no warning step.
+  - Still shows the document checklist (folded away) and keeps the mismatch check on.
+  - Never relaxes the rule below: no fake, back-dated or unprovable claims.
 - Never suggest anything that needs fake, back-dated or unprovable documents, or a claim beyond what the user actually did.
 - Filing time only: suggestions are based on what already happened that year. No "invest now" advice.
 
@@ -136,7 +141,11 @@ The UI must feel polished and engaging, so entering numbers never feels like a c
 - **Short steps.** One topic per screen, grouped like the portal's sections, with a progress indicator.
 - **Skip what doesn't apply.** Start with a few yes/no questions (rental income? sold shares? freelance work?) and hide sections that don't apply.
 - **Live summary panel.** It shows tax under both regimes and the savings found, and updates as values are entered (with debounced server calls).
-- **Help on every field.** Each field has a plain-English label, a short "What is this?" hint, and where to find the number (for example "Form 16, Part B").
+- **Help on every field.** Each field has:
+  - a plain-English label
+  - a short "What is this?" hint that says where to find the number (for example "Form 16, Part B")
+  - a worked example with numbers, through the `example` prop (for example "₹20,000 a month → enter 2,40,000")
+- **No legal wording.** Write for someone who has never read the Act. Put a section number in brackets after the plain name, like "Health insurance (80D)", only when it helps match Form 16. Every line of the result breakdown carries a plain-English `note`.
 - **Friendly validation.** Check values inline as the user types, with friendly messages. Never clear what the user typed.
 - **Autosave.** Never lose entered data.
 - **Indian number format.** Amounts are shown as ₹1,23,456, with lakh and crore for large values (₹12.5 lakh).

@@ -235,3 +235,39 @@ describe("computeBothRegimes", () => {
     expect(result.notes.some((n) => n.includes("due date"))).toBe(true)
   })
 })
+
+describe("plain-English notes", () => {
+  const note = (result: { lines: { key: string; note?: string }[] }, key: string) =>
+    result.lines.find((line) => line.key === key)?.note
+
+  it("explains the rebate, using the year's limit", () => {
+    // ₹12.75 lakh salary: ₹12 lakh taxable, so the whole tax is cancelled.
+    const full = computeNewRegime(input({ salary: salary(12_75_000) }), rules)
+    expect(note(full, "rebate")).toBe("Tax is cancelled when taxable income is ₹12 lakh or less.")
+
+    // ₹12.85 lakh salary: just over the limit, so only marginal relief.
+    const marginal = computeNewRegime(input({ salary: salary(12_85_000) }), rules)
+    expect(note(marginal, "rebate")).toBe("Cut so your tax is no more than your income above ₹12 lakh.")
+  })
+
+  it("explains cess and surcharge with the rule values", () => {
+    const result = computeNewRegime(input({ salary: salary(50_85_000) }), rules)
+    expect(note(result, "cess")).toBe("An extra 4% on your tax.")
+    expect(note(result, "surcharge")).toBe("An extra charge because income is above ₹50 lakh.")
+  })
+
+  it("gives every income, exemption and deduction line a note", () => {
+    const result = computeOldRegime(
+      input({
+        salary: salary(15_00_000, { basicDa: r(6_00_000), lta: r(30_000), professionalTax: r(2_500) }),
+        hra: { received: r(2_40_000), rentPaid: r(3_00_000), city: "mumbai" },
+        houseProperty: { selfOccupiedInterest: r(1_00_000) },
+        otherIncome: { savingsInterest: r(5_000) },
+      }),
+      rules,
+    )
+    const unexplained = result.lines.filter((line) => !line.note && !line.key.startsWith("ded-") && !["salaryIncome", "paid", "balance"].includes(line.key))
+    expect(unexplained.map((line) => line.key)).toEqual([])
+    expect(note(result, "homeLoan")).toBe("Interest only, up to ₹2 lakh.")
+  })
+})

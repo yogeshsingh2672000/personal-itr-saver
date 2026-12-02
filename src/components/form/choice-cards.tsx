@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useId, type ReactNode } from "react"
 import { cn } from "cn"
 import { Check } from "lucide-react"
 import {
@@ -8,8 +8,9 @@ import {
   Label,
   Radio,
   RadioGroup,
-  Text,
 } from "react-aria-components"
+
+import { FieldHelp, FieldHelpById, type HelpProps } from "@/components/form/field-help"
 
 type Option<T extends string> = { value: T; title: string; description?: string }
 
@@ -17,13 +18,13 @@ type Option<T extends string> = { value: T; title: string; description?: string 
 export function ChoiceCards<T extends string>({
   label,
   description,
+  example,
   options,
   value,
   onChange,
   columns = options.length,
-}: {
+}: HelpProps & {
   label: string
-  description?: ReactNode
   options: Option<T>[]
   value: T
   onChange: (value: T) => void
@@ -36,11 +37,7 @@ export function ChoiceCards<T extends string>({
       className="flex flex-col gap-2"
     >
       <Label className="text-sm font-medium">{label}</Label>
-      {description && (
-        <Text slot="description" className="-mt-1 text-sm text-muted-foreground">
-          {description}
-        </Text>
-      )}
+      <FieldHelp description={description} example={example} />
       <div
         className={cn("grid gap-2", columns === 2 && "grid-cols-2", columns >= 3 && "sm:grid-cols-3")}
       >
@@ -82,38 +79,50 @@ export function ChoiceCards<T extends string>({
 
 export function CheckboxField({
   children,
+  description,
+  example,
   isSelected,
   onChange,
-}: {
+}: HelpProps & {
   children: ReactNode
   isSelected: boolean
   onChange: (selected: boolean) => void
 }) {
+  const helpId = useId()
+  const hasHelp = Boolean(description || example)
   return (
-    <AriaCheckbox
-      isSelected={isSelected}
-      onChange={onChange}
-      className={({ isFocusVisible }) =>
-        cn(
-          "group flex cursor-pointer items-start gap-2.5 rounded-md text-sm outline-none",
-          isFocusVisible && "ring-3 ring-ring/50",
-        )
-      }
-    >
-      {({ isSelected: checked }) => (
-        <>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
-              checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
-            )}
-          >
-            {checked && <Check className="size-3.5" />}
-          </span>
-          <span>{children}</span>
-        </>
+    <div className="flex flex-col gap-1.5">
+      <AriaCheckbox
+        isSelected={isSelected}
+        onChange={onChange}
+        aria-describedby={hasHelp ? helpId : undefined}
+        className={({ isFocusVisible }) =>
+          cn(
+            "group flex cursor-pointer items-start gap-2.5 rounded-md text-sm outline-none",
+            isFocusVisible && "ring-3 ring-ring/50",
+          )
+        }
+      >
+        {({ isSelected: checked }) => (
+          <>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors",
+                checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
+              )}
+            >
+              {checked && <Check className="size-3.5" />}
+            </span>
+            <span>{children}</span>
+          </>
+        )}
+      </AriaCheckbox>
+      {hasHelp && (
+        <div className="pl-6.5">
+          <FieldHelpById id={helpId} description={description} example={example} />
+        </div>
       )}
-    </AriaCheckbox>
+    </div>
   )
 }

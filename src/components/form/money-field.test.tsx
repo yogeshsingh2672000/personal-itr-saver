@@ -86,6 +86,22 @@ describe("MoneyField", () => {
     expect(onChange).toHaveBeenLastCalledWith(0)
   })
 
+  it("links the explanation and the example to the box, so screen readers read both", () => {
+    render(
+      <MoneyField
+        label="Gross salary"
+        value={0}
+        onChange={() => {}}
+        description="Your total pay for the year."
+        example="₹1,00,000 a month → enter 12,00,000."
+      />,
+    )
+    const ids = box().getAttribute("aria-describedby")?.split(" ") ?? []
+    const read = ids.map((id) => document.getElementById(id)?.textContent).join(" ")
+    expect(read).toContain("Your total pay for the year.")
+    expect(read).toContain("Example: ₹1,00,000 a month → enter 12,00,000.")
+  })
+
   it("follows changes made elsewhere, like answering No to rent", () => {
     render(<Harness initial={2_40_000_00} />)
     expect(box().value).toBe("2,40,000")
