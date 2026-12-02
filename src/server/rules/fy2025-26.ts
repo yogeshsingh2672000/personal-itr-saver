@@ -135,11 +135,84 @@ export const FY2025_26: YearRules = {
       source: "FA 2026 First Schedule Part I-A Para F",
       verified: true,
     },
+    sec80GG: {
+      value: { perMonth: r(5_000), percentOfIncome: 25, rentAbovePercent: 10 },
+      source: "s.80GG as amended by FA 2016 (₹5,000 a month; CBDT Circular 3/2017 para 22); Rule 11B: declaration in Form 10BA; ITR validation rules 192, 761",
+      verified: true,
+    },
+    sec80DD: {
+      value: { disability: r(75_000), severe: r(1_25_000) },
+      source: "s.80DD(1) as substituted by FA 2015: flat deduction; ₹1,25,000 for severe disability (80% or more); Form 10-IA (Rule 11A)",
+      verified: true,
+    },
+    sec80U: {
+      value: { disability: r(75_000), severe: r(1_25_000) },
+      source: "s.80U(1) as amended by FA 2015: flat deduction; ₹1,25,000 for severe disability (80% or more)",
+      verified: true,
+    },
+    sec80DDB: {
+      value: { normal: r(40_000), senior: r(1_00_000) },
+      source: "s.80DDB with Rule 11DD: actual cost less insurance or employer reimbursement, up to ₹40,000 (₹1,00,000 for a senior citizen, FA 2018)",
+      verified: true,
+    },
+    sec80EEA: {
+      value: r(1_50_000),
+      source: "s.80EEA(1),(3),(4): loan sanctioned 1-4-2019 to 31-3-2022 (FA 2021), stamp duty value up to ₹45 lakh; same interest not deductible twice",
+      verified: true,
+    },
+    sec80EEB: {
+      value: r(1_50_000),
+      source: "s.80EEB: loan from a bank or qualifying NBFC for an electric vehicle, sanctioned 1-4-2019 to 31-3-2023",
+      verified: true,
+    },
+    preConstructionInstalments: {
+      value: 5,
+      source: "s.24(b), Explanation: pre-construction interest in five equal instalments from the year of completion, within the ₹2,00,000 cap (FA 2016; Circular 3/2017 para 51)",
+      verified: true,
+    },
+    healthCheckupMax: {
+      value: r(5_000),
+      source: "s.80D(2A): preventive health check-ups up to ₹5,000 in total across self and parents, within the 80D limits; s.80D(2B): only these may be paid in cash",
+      verified: true,
+    },
+  },
+
+  dividendSurchargeCapBps: {
+    value: 1500,
+    source:
+      "FA 2025 First Schedule Part III Para A and Finance Bill 2026 Part I-A (same wording): surcharge on the tax on dividends " +
+      "capped at 15%; 25%/37% apply to the rest only if income without dividends is itself above ₹2 crore/₹5 crore",
+    verified: true,
+  },
+
+  filing: {
+    value: {
+      dueDate: "2026-07-31",
+      belatedBy: "2026-12-31",
+      revisedBy: "2027-03-31",
+      lateFee: { incomeLimit: r(5_00_000), small: r(1_000), large: r(5_000) },
+      revisionFee: { from: "2027-01-01", incomeLimit: r(5_00_000), small: r(1_000), large: r(5_000) },
+      verifyWithinDays: 30,
+      itr1IncomeLimit: r(50_00_000),
+      itr1HouseProperties: 2,
+      itr1LtcgLimit: r(1_25_000),
+      itr1AgriculturalLimit: r(5_000),
+      assessmentYear: "2026-27",
+    },
+    source:
+      "s.139(1) due date 31-7-2026 (ITR-1 schema v1.1 ItrFilingDueDate; not extended for non-audit ITR-1); " +
+      "s.139(4) belated by 31-12-2026 with fee u/s 234F; s.139(5) as amended by FA 2026: revised by 31-3-2027, " +
+      "fee u/s 234-I after 31-12-2026 (ITR-1 validation rules 324, 328); old regime not allowed after the due date " +
+      "(s.115BAC(6), validation rule 151); e-verify within 30 days (Notification 2/2024); ITR-1 limits: Rule 12 and " +
+      "Notification 45/2026 (G.S.R. 226(E), 30-3-2026)",
+    verified: true,
   },
 
   advanceTaxThreshold: {
     value: r(10_000),
-    source: "s.208: advance tax is due when the year's tax after TDS is ₹10,000 or more",
-    verified: false,
+    source:
+      "s.208 with s.209(1)(d): advance tax is due when the year's tax after TDS/TCS is ₹10,000 or more; " +
+      "s.207(2): resident senior citizens with no business income are exempt",
+    verified: true,
   },
 }

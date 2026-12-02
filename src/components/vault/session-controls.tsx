@@ -2,6 +2,7 @@
 
 import { Check, CircleAlert, Loader2, Lock } from "lucide-react"
 
+import { BackupButton } from "@/components/backup/backup-dialog"
 import { Button } from "@/components/ui/button"
 
 import { useVault, type SaveState } from "./vault-provider"
@@ -39,6 +40,7 @@ export function SessionControls() {
         <span className="font-mono">{session.userId}</span>
         {session.label && <> · {session.label}</>}
       </span>
+      <BackupButton />
       <Button variant="outline" size="sm" onPress={() => void lock()}>
         <Lock aria-hidden="true" />
         <span className="sr-only sm:not-sr-only">Lock</span>

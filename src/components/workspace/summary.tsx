@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { cn } from "cn"
 import { Check, CircleAlert, Loader2, Sparkles } from "lucide-react"
 
 import { useCountUp } from "@/components/use-count-up"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { formatINR } from "@/lib/money"
 import type { ComputeResult, Regime, RegimeResult } from "@/lib/tax/result"
 
@@ -88,14 +89,36 @@ function SavingNote({ result }: { result: ComputeResult }) {
 }
 
 /** The side panel on tablets and desktops. */
+export type SavingsHint = { count: number; extra: number; onOpen?: () => void }
+
+function SavingsHintLine({ hint }: { hint: SavingsHint }) {
+  if (hint.count === 0) return null
+  const text = `${hint.count} ${hint.count === 1 ? "way" : "ways"} to save found, up to ${formatINR(hint.extra)} more`
+  return (
+    <div className="flex flex-col items-start gap-1.5 rounded-lg border border-dashed p-3 text-sm">
+      <span className="flex items-start gap-2">
+        <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+        {text}
+      </span>
+      {hint.onOpen && (
+        <Button variant="link" className="h-auto p-0" onPress={hint.onOpen}>
+          See savings
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function SummaryPanel({
   result,
   status,
   yearLabel,
+  savingsHint,
 }: {
   result: ComputeResult | null
   status: ResultStatus
   yearLabel: string
+  savingsHint?: SavingsHint
 }) {
   return (
     <aside aria-labelledby="summary-heading" className="hidden md:block">
@@ -117,6 +140,7 @@ export function SummaryPanel({
                 <span className="font-medium tabular-nums">{balanceText(result[result.recommended])}</span>
               </p>
             )}
+            {savingsHint && <SavingsHintLine hint={savingsHint} />}
           </>
         ) : (
           <div className="flex flex-col gap-3" aria-hidden="true">
@@ -149,15 +173,34 @@ function MiniTotal({ regime, result }: { regime: Regime; result: ComputeResult }
   )
 }
 
-/** The bar fixed to the bottom of the screen on phones. */
-export function MobileSummaryBar({ result, status }: { result: ComputeResult | null; status: ResultStatus }) {
+/**
+ * The bar fixed to the bottom of the screen on phones: the tax totals, and the Back and
+ * Continue buttons, so moving between steps never needs a scroll.
+ */
+export function MobileBar({
+  result,
+  status,
+  showTotals,
+  actions,
+}: {
+  result: ComputeResult | null
+  status: ResultStatus
+  showTotals: boolean
+  actions: ReactNode
+}) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      {showTotals && <MobileTotals result={result} status={status} />}
+      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-1 pb-3">{actions}</div>
+    </div>
+  )
+}
+
+function MobileTotals({ result, status }: { result: ComputeResult | null; status: ResultStatus }) {
   const saving = useCountUp(result?.saving ?? 0)
   return (
-    <section
-      aria-label="Tax summary"
-      className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
-    >
-      <div className="mx-auto grid max-w-6xl grid-cols-3 items-center gap-3 px-4 py-2.5 text-sm">
+    <section aria-label="Tax summary">
+      <div className="mx-auto grid max-w-6xl grid-cols-3 items-center gap-3 px-4 py-2 text-sm">
         {result ? (
           <>
             <MiniTotal regime="new" result={result} />

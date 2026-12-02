@@ -271,3 +271,183 @@ describe("plain-English notes", () => {
     expect(note(result, "homeLoan")).toBe("Interest only, up to ₹2 lakh.")
   })
 })
+
+describe("more old-regime deductions", () => {
+  const ded = (result: { lines: { key: string; amount: number }[] }, key: string) =>
+    Math.abs(result.lines.find((line) => line.key === `ded-${key}`)?.amount ?? 0)
+
+  describe("80GG, rent with no HRA", () => {
+    it("is capped at ₹5,000 a month", () => {
+      // GTI 7,50,000; after 80C 6,00,000. Least of 60,000 / 1,50,000 / (2,40,000 - 60,000).
+      const result = computeOldRegime(
+        input({
+          salary: salary(8_00_000),
+          hra: { rentPaid: r(2_40_000) },
+          deductions: { sec80C: r(1_50_000), claim80GG: true },
+        }),
+        rules,
+      )
+      expect(ded(result, "80GG")).toBe(r(60_000))
+      expect(result.taxableIncome).toBe(r(5_40_000))
+      // 12,500 + 20% of 40,000 = 20,500, plus 4% cess.
+      expect(result.totalTax).toBe(r(21_320))
+    })
+
+    it("is capped at 25% of income", () => {
+      const result = computeOldRegime(
+        input({ salary: salary(2_50_000), hra: { rentPaid: r(1_20_000) }, deductions: { claim80GG: true } }),
+        rules,
+      )
+      expect(ded(result, "80GG")).toBe(r(50_000))
+    })
+
+    it("counts only rent above 10% of income", () => {
+      const result = computeOldRegime(
+        input({
+          salary: salary(8_00_000),
+          hra: { rentPaid: r(1_00_000) },
+          deductions: { sec80C: r(1_50_000), claim80GG: true },
+        }),
+        rules,
+      )
+      expect(ded(result, "80GG")).toBe(r(40_000))
+    })
+
+    it("needs the conditions confirmed, and no HRA at all", () => {
+      const notConfirmed = computeOldRegime(input({ salary: salary(8_00_000), hra: { rentPaid: r(2_40_000) } }), rules)
+      expect(ded(notConfirmed, "80GG")).toBe(0)
+
+      const gotHra = computeOldRegime(
+        input({ salary: salary(8_00_000), hra: { received: r(1_000), rentPaid: r(2_40_000) }, deductions: { claim80GG: true } }),
+        rules,
+      )
+      expect(ded(gotHra, "80GG")).toBe(0)
+    })
+
+    it("is old-regime only", () => {
+      const result = computeNewRegime(
+        input({ salary: salary(8_00_000), hra: { rentPaid: r(2_40_000) }, deductions: { claim80GG: true } }),
+        rules,
+      )
+      expect(result.lines.some((line) => line.key === "ded-80GG")).toBe(false)
+    })
+  })
+
+  it("gives flat amounts for disability (80DD, 80U)", () => {
+    const result = computeOldRegime(
+      input({ salary: salary(15_00_000), deductions: { dependentDisability: "severe", selfDisability: "disability" } }),
+      rules,
+    )
+    expect(ded(result, "80DD")).toBe(r(1_25_000))
+    expect(ded(result, "80U")).toBe(r(75_000))
+  })
+
+  it("caps serious-illness treatment by the patient's age (80DDB)", () => {
+    const senior = computeOldRegime(input({ salary: salary(15_00_000), deductions: { sec80DDB: r(1_20_000), sec80DDBSenior: true } }), rules)
+    expect(ded(senior, "80DDB")).toBe(r(1_00_000))
+    const younger = computeOldRegime(input({ salary: salary(15_00_000), deductions: { sec80DDB: r(1_20_000) } }), rules)
+    expect(ded(younger, "80DDB")).toBe(r(40_000))
+  })
+
+  describe("home loan interest", () => {
+    it("moves interest above ₹2 lakh to 80EEA for a qualifying first home", () => {
+      const three = computeOldRegime(
+        input({ salary: salary(20_00_000), houseProperty: { selfOccupiedInterest: r(3_00_000), firstHomeLoan80EEA: true } }),
+        rules,
+      )
+      expect(-(three.lines.find((line) => line.key === "homeLoan")?.amount ?? 0)).toBe(r(2_00_000))
+      expect(ded(three, "80EEA")).toBe(r(1_00_000))
+
+      const four = computeOldRegime(
+        input({ salary: salary(20_00_000), houseProperty: { selfOccupiedInterest: r(4_00_000), firstHomeLoan80EEA: true } }),
+        rules,
+      )
+      expect(ded(four, "80EEA")).toBe(r(1_50_000))
+
+      const notEligible = computeOldRegime(input({ salary: salary(20_00_000), houseProperty: { selfOccupiedInterest: r(4_00_000) } }), rules)
+      expect(ded(notEligible, "80EEA")).toBe(0)
+    })
+
+    it("adds one fifth of pre-construction interest, within the same ₹2 lakh cap", () => {
+      // 1/5 of 2,50,000 = 50,000. 1,80,000 + 50,000 = 2,30,000, capped at 2,00,000.
+      // 80EEA takes only this year's interest left over: 30,000.
+      const result = computeOldRegime(
+        input({
+          salary: salary(20_00_000),
+          houseProperty: { selfOccupiedInterest: r(1_80_000), preConstructionInterest: r(2_50_000), firstHomeLoan80EEA: true },
+        }),
+        rules,
+      )
+      expect(-(result.lines.find((line) => line.key === "homeLoan")?.amount ?? 0)).toBe(r(2_00_000))
+      expect(ded(result, "80EEA")).toBe(r(30_000))
+
+      const small = computeOldRegime(
+        input({ salary: salary(20_00_000), houseProperty: { selfOccupiedInterest: r(1_00_000), preConstructionInterest: r(2_50_000) } }),
+        rules,
+      )
+      expect(-(small.lines.find((line) => line.key === "homeLoan")?.amount ?? 0)).toBe(r(1_50_000))
+    })
+  })
+
+  it("caps electric-vehicle loan interest (80EEB) and allows political donations in full (80GGC)", () => {
+    const result = computeOldRegime(
+      input({ salary: salary(20_00_000), deductions: { sec80EEB: r(2_00_000), sec80GGC: r(30_000) } }),
+      rules,
+    )
+    expect(ded(result, "80EEB")).toBe(r(1_50_000))
+    expect(ded(result, "80GGC")).toBe(r(30_000))
+  })
+
+  it("raises the family health-insurance limit when the spouse is 60 or older", () => {
+    const withSenior = computeOldRegime(input({ salary: salary(15_00_000), deductions: { healthSelf: r(40_000), spouseSenior: true } }), rules)
+    expect(ded(withSenior, "80D")).toBe(r(40_000))
+    const without = computeOldRegime(input({ salary: salary(15_00_000), deductions: { healthSelf: r(40_000) } }), rules)
+    expect(ded(without, "80D")).toBe(r(25_000))
+  })
+})
+
+describe("surcharge on dividends", () => {
+  it("charges dividends at most 15% when the income band's rate is higher", () => {
+    // New regime: taxable 3,49,25,000 (salary 3 crore - 75,000 + dividends 50 lakh). Band: 25%.
+    // Slab tax 1,00,57,500. Tax from dividends: 30% of 50 lakh = 15,00,000.
+    // Surcharge: 25% of 85,57,500 + 15% of 15,00,000 = 21,39,375 + 2,25,000.
+    const result = computeNewRegime(
+      input({ salary: salary(3_00_00_000), otherIncome: { dividends: r(50_00_000) } }),
+      rules,
+    )
+    expect(result.slabTax).toBe(r(1_00_57_500))
+    expect(result.surcharge).toBe(r(23_64_375))
+    expect(result.cess).toBe(r(4_96_875))
+    expect(result.totalTax).toBe(r(1_29_18_750))
+    expect(result.lines.find((line) => line.key === "surcharge")?.note).toContain("On dividends it's at most 15%")
+  })
+
+  it("charges 15% on everything when only the dividends push income over ₹2 crore", () => {
+    // Taxable 2,29,25,000, of which 1,79,25,000 is not dividends: below ₹2 crore.
+    const result = computeNewRegime(input({ salary: salary(1_80_00_000), otherIncome: { dividends: r(50_00_000) } }), rules)
+    expect(result.slabTax).toBe(r(64_57_500))
+    expect(result.surcharge).toBe(r(9_68_625))
+  })
+
+  it("changes nothing when the band's rate is 15% or less", () => {
+    const withDividends = computeNewRegime(input({ salary: salary(1_50_00_000), otherIncome: { dividends: r(10_00_000) } }), rules)
+    expect(withDividends.surcharge).toBe(Math.round(withDividends.slabTax * 0.15))
+  })
+})
+
+describe("advance-tax interest note", () => {
+  it("warns when tax not cut at source reaches ₹10,000", () => {
+    const result = computeBothRegimes(input({ salary: salary(20_00_000) }), rules)
+    expect(result.notes.some((n) => n.includes("234B"))).toBe(true)
+  })
+
+  it("doesn't warn resident seniors, who don't pay advance tax without business income", () => {
+    const result = computeBothRegimes(input({ ageGroup: "60to79", salary: salary(20_00_000) }), rules)
+    expect(result.notes.some((n) => n.includes("234B"))).toBe(false)
+  })
+
+  it("doesn't warn when TDS covers all but a little", () => {
+    const result = computeBothRegimes(input({ salary: salary(20_00_000), taxesPaid: { tdsSalary: r(1_90_000) } }), rules)
+    expect(result.notes.some((n) => n.includes("234B"))).toBe(false)
+  })
+})

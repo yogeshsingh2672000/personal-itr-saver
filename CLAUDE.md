@@ -57,9 +57,10 @@ src/
   components/ui/        shadcn/ui components
   components/form/      field components (MoneyField, ChoiceCards, TextField)
   components/vault/     lock screen, vault provider (autosave, auto-lock), session controls
-  components/workspace/ the step-by-step screens, live summary and result view
+  components/workspace/ the step-by-step screens, live summary, savings finder, result and filing guide
+  components/backup/    the Backup dialog (CSV export and import)
   lib/                  shared helpers that are safe in the browser (money, theme)
-  lib/tax/              input schema and result types shared by browser and server (no calculation)
+  lib/tax/              input schema, and result, suggestion and guide types shared by browser and server (no calculation)
   lib/vault/            browser-only encrypted storage
   server/
     rules/<year>/       tax rules data, one folder per financial year
@@ -69,6 +70,7 @@ src/
     mismatch/           compares the return with AIS, 26AS and Form 16
     guide/              screen-by-screen portal guide
     backup/             CSV export and import
+    http.ts             readBody: size limit, JSON and schema check for every route handler
 test/stubs/             stand-ins used only by tests
 ```
 
@@ -91,6 +93,11 @@ test/stubs/             stand-ins used only by tests
   - its conditions
   - for amber ones, a checklist of the documents to keep
 - Choosing an amber suggestion shows a slight warning before it's applied (except in hacker mode).
+- **How the finder works.** `src/server/suggestions/catalog.ts` lists every suggestion as a function of the input. `find.ts` measures each one by recalculating the tax with and without it (`without`) and at its most (`most`), in the cheaper regime and in the old regime alone. Kinds:
+  - `found`: worked out from what the user entered
+  - `check`: a question; the user opens it with "This applies to me"
+  - `info`: worth knowing, nothing to enter
+- The catalogue's sections and conditions are for 1961-Act years. New-Act years need their own catalogue.
 - **Hacker mode.** A per-user switch, off by default, stored in the vault.
   - Ranks suggestions only by rupees saved and ignores how likely a claim is to draw a notice.
   - Applies amber suggestions like green ones, with no warning step.
@@ -121,7 +128,7 @@ test/stubs/             stand-ins used only by tests
 - **Wrong passphrase.** A failed GCM decryption means a wrong passphrase. Say "Wrong passphrase" and nothing more.
 - **Forgotten passphrase.** Nobody can recover the data. The lock screen must say so plainly and point to Start fresh plus CSV import.
 - **Auto-lock.** Lock when the tab is closed or reloaded, and after 15 minutes of no activity.
-- **Schema version.** The decrypted data carries a schema version. Write a migration whenever its shape changes.
+- **Schema version.** The decrypted data carries a schema version (now 2). Write a migration in `src/lib/vault/data.ts` whenever its shape changes, with a test that an old vault still opens.
 
 ## CSV backup
 - Export and import use readable, unencrypted CSV. This is the user's choice. On export, show a one-line note that the file isn't encrypted.
@@ -152,7 +159,7 @@ The UI must feel polished and engaging, so entering numbers never feels like a c
 - **Purposeful motion.** Keep animations short (under about 250ms), like counting up a newly found saving. Respect `prefers-reduced-motion`.
 - **Subtle celebrations.** Mark real milestones, like finishing a section or finding a saving, without overdoing it.
 - **Responsive.** Works from phone to desktop. Build phone first, then widen.
-  - Phone (below `md`): one column, progress bar on top, tax summary in a bar fixed to the bottom.
+  - Phone (below `md`): one column, progress bar and a "jump to step" menu on top. A bar fixed to the bottom holds the tax totals and the Back and Continue buttons, so moving between steps never needs a scroll. Continue submits the step's form through the `form` attribute.
   - Tablet (`md`): the summary moves to a side panel.
   - Desktop (`lg`): the step list appears on the left as well.
   - No sideways scrolling at 375px. Tap targets at least 40px tall.

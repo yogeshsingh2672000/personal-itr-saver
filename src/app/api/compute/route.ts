@@ -1,30 +1,21 @@
 import { ComputeRequestSchema } from "@/lib/tax/input"
+import type { ComputeResponse } from "@/lib/tax/suggestions"
 import { computeBothRegimes } from "@/server/engine/compute"
+import { readBody } from "@/server/http"
 import { getRules } from "@/server/rules"
+import { findSavings } from "@/server/suggestions/find"
 
 /**
- * Calculates tax under both regimes. Stateless: the request carries all the data, nothing
- * is stored, and nothing about the request is logged.
+ * Calculates tax under both regimes and finds savings. Stateless: the request carries all
+ * the data, nothing is stored, and nothing about the request is logged.
  */
 export async function POST(request: Request) {
-  let body: unknown
-  try {
-    body = await request.json()
-  } catch {
-    return Response.json({ error: "The request wasn't valid JSON." }, { status: 400 })
-  }
+  const body = await readBody(request, ComputeRequestSchema)
+  if (!body.ok) return body.response
 
-  const parsed = ComputeRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    return Response.json(
-      {
-        error: "Some values aren't valid.",
-        issues: parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
-      },
-      { status: 400 },
-    )
-  }
-
-  const { year, input } = parsed.data
-  return Response.json(computeBothRegimes(input, getRules(year)))
+  const { year, input, hackerMode } = body.data
+  const rules = getRules(year)
+  const result = computeBothRegimes(input, rules)
+  const response: ComputeResponse = { ...result, suggestions: findSavings(input, rules, result, hackerMode) }
+  return Response.json(response)
 }

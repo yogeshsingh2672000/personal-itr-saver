@@ -1,7 +1,7 @@
 import "server-only"
 
 import { formatINRShort } from "@/lib/money"
-import type { TaxInput } from "@/lib/tax/input"
+import type { DisabilityLevel, TaxInput } from "@/lib/tax/input"
 import type { BreakdownLine, ComputeResult, RegimeResult } from "@/lib/tax/result"
 import type { Rebate87A, Slab, SurchargeBand, YearRules } from "@/server/rules/types"
 
@@ -148,14 +148,33 @@ function finish(
     const tax = slabTax(income, slabs)
     return tax - rebate87A(income, tax, rebateRule)
   }
-  const surcharge = surchargeWithRelief(taxableIncome, afterRebate, surchargeBands)
+  let surcharge = surchargeWithRelief(taxableIncome, afterRebate, surchargeBands)
   const surchargeBand = surchargeBands.findLast((band) => taxableIncome > band.above)
+  // The surcharge rate on the tax that dividends bring is capped (15%).
+  const capBps = rules.dividendSurchargeCapBps.value
+  const dividends = Math.min(input.otherIncome.dividends, taxableIncome)
+  let dividendCapped = false
+  if (surchargeBand && surchargeBand.rateBps > capBps && dividends > 0) {
+    const tax = afterRebate(taxableIncome)
+    const taxOnDividends = tax - afterRebate(taxableIncome - dividends)
+    // The higher rates apply to the rest only if the income without dividends is itself in that band.
+    const bandWithoutDividends = surchargeBands.findLast((band) => taxableIncome - dividends > band.above)
+    const restRate = Math.max(capBps, bandWithoutDividends?.rateBps ?? 0)
+    const split = percentOf(tax - taxOnDividends, restRate) + percentOf(taxOnDividends, capBps)
+    if (split < surcharge) {
+      surcharge = split
+      dividendCapped = true
+    }
+  }
   line(ctx, {
     key: "surcharge",
     label: "Surcharge",
     amount: surcharge,
     kind: "tax",
-    note: surchargeBand && `An extra charge because income is above ${formatINRShort(surchargeBand.above)}.`,
+    note:
+      surchargeBand &&
+      `An extra charge because income is above ${formatINRShort(surchargeBand.above)}.` +
+        (dividendCapped ? ` On dividends it's at most ${capBps / 100}%.` : ""),
   })
 
   const cess = percentOf(slab - rebate + surcharge, rules.cessBps.value)
@@ -212,15 +231,24 @@ export function computeOldRegime(input: TaxInput, rules: YearRules): RegimeResul
   const salaryIncome = afterExemptions - standardDeduction - professionalTax
   line(ctx, { key: "salaryIncome", label: "Income from salary", amount: salaryIncome, kind: "subtotal" })
 
-  const homeLoan = Math.min(input.houseProperty.selfOccupiedInterest, r.selfOccupiedInterestMax.value)
+  const hp = input.houseProperty
+  const preConstruction = Math.round(hp.preConstructionInterest / r.preConstructionInstalments.value)
+  const interestThisYear = hp.selfOccupiedInterest + preConstruction
+  const homeLoan = Math.min(interestThisYear, r.selfOccupiedInterestMax.value)
   line(ctx, {
     key: "homeLoan",
     label: "Home loan interest (house you live in)",
     amount: -homeLoan,
     kind: "deduction",
     section: "24(b)",
-    note: `Interest only, up to ${formatINRShort(r.selfOccupiedInterestMax.value)}.`,
+    note:
+      `Interest only, up to ${formatINRShort(r.selfOccupiedInterestMax.value)}.` +
+      (preConstruction > 0
+        ? ` Includes 1/${r.preConstructionInstalments.value} of the interest paid before you got the house.`
+        : ""),
   })
+  // 80EEA covers this year's interest that the 24(b) cap left out. The same rupee is never claimed twice.
+  const interestLeftOver = Math.min(hp.selfOccupiedInterest, interestThisYear - homeLoan)
 
   const otherSources = otherSourcesIncome(input)
   line(ctx, { key: "otherSources", label: "Income from other sources", amount: otherSources, kind: "income", note: PLAIN.otherSources })
@@ -230,7 +258,10 @@ export function computeOldRegime(input: TaxInput, rules: YearRules): RegimeResul
 
   const d = input.deductions
   const senior = input.ageGroup !== "below60"
+  const familySenior = senior || d.spouseSenior
   const limits80D = r.sec80D.value
+  const disability = (level: DisabilityLevel, limits: { disability: number; severe: number }) =>
+    level === "none" ? 0 : limits[level]
   const claimed = [
     { key: "80C", label: "Tax-saving investments (PF, PPF, ELSS, insurance…)", amount: Math.min(d.sec80C, r.sec80CLimit.value) },
     { key: "80CCD(1B)", label: "Your own extra NPS", amount: Math.min(d.sec80CCD1B, r.sec80CCD1BLimit.value) },
@@ -242,13 +273,23 @@ export function computeOldRegime(input: TaxInput, rules: YearRules): RegimeResul
         percentOf(s.basicDa, (s.governmentEmployer ? r.employerNpsPercent.value.government : r.employerNpsPercent.value.other) * 100),
       ),
     },
-    { key: "80D", label: "Health insurance (you and family)", amount: Math.min(d.healthSelf, senior ? limits80D.selfSenior : limits80D.self) },
+    { key: "80D", label: "Health insurance (you and family)", amount: Math.min(d.healthSelf, familySenior ? limits80D.selfSenior : limits80D.self) },
     { key: "80D-parents", label: "Health insurance (parents)", amount: Math.min(d.healthParents, d.parentsSenior ? limits80D.parentsSenior : limits80D.parents) },
+    { key: "80DD", label: "Care of a dependant with a disability", amount: disability(d.dependentDisability, r.sec80DD.value) },
+    {
+      key: "80DDB",
+      label: "Treatment of a serious illness",
+      amount: Math.min(d.sec80DDB, d.sec80DDBSenior ? r.sec80DDB.value.senior : r.sec80DDB.value.normal),
+    },
     { key: "80E", label: "Education loan interest", amount: d.sec80E },
+    { key: "80EEA", label: "Extra home loan interest (first home)", amount: hp.firstHomeLoan80EEA ? Math.min(interestLeftOver, r.sec80EEA.value) : 0 },
+    { key: "80EEB", label: "Electric vehicle loan interest", amount: Math.min(d.sec80EEB, r.sec80EEB.value) },
     { key: "80G", label: "Donations", amount: d.sec80G },
+    { key: "80GGC", label: "Donations to political parties", amount: d.sec80GGC },
     senior
       ? { key: "80TTB", label: "Interest on deposits (senior citizen)", amount: Math.min(input.otherIncome.savingsInterest + input.otherIncome.depositInterest, r.sec80TTB.value) }
       : { key: "80TTA", label: "Savings account interest", amount: Math.min(input.otherIncome.savingsInterest, r.sec80TTA.value) },
+    { key: "80U", label: "Your own disability", amount: disability(d.selfDisability, r.sec80U.value) },
   ]
   let totalDeductions = 0
   for (const c of claimed) {
@@ -256,6 +297,31 @@ export function computeOldRegime(input: TaxInput, rules: YearRules): RegimeResul
     const allowed = Math.min(c.amount, grossTotalIncome - totalDeductions)
     totalDeductions += allowed
     line(ctx, { key: `ded-${c.key}`, label: c.label, amount: -allowed, kind: "deduction", section: c.key.replace("-parents", "") })
+  }
+
+  // 80GG comes last: its limits depend on income after every other deduction.
+  // Only for people who got no HRA at all during the year.
+  if (d.claim80GG && input.hra.received === 0 && input.hra.rentPaid > 0) {
+    const g = r.sec80GG.value
+    const adjustedIncome = grossTotalIncome - totalDeductions
+    const amount = Math.max(
+      0,
+      Math.min(
+        g.perMonth * 12,
+        percentOf(adjustedIncome, g.percentOfIncome * 100),
+        input.hra.rentPaid - percentOf(adjustedIncome, g.rentAbovePercent * 100),
+      ),
+    )
+    const allowed = Math.min(amount, adjustedIncome)
+    totalDeductions += allowed
+    line(ctx, {
+      key: "ded-80GG",
+      label: "Rent paid without HRA",
+      amount: -allowed,
+      kind: "deduction",
+      section: "80GG",
+      note: `The smallest of ${formatINRShort(g.perMonth * 12)} a year, ${g.percentOfIncome}% of your income, or rent above ${g.rentAbovePercent}% of your income.`,
+    })
   }
 
   return finish(ctx, "old", input, grossTotalIncome, totalDeductions, r.slabs.value[input.ageGroup], r.rebate87A.value, r.surcharge.value, rules)
@@ -302,9 +368,12 @@ export function computeBothRegimes(input: TaxInput, rules: YearRules): ComputeRe
     notes.push("Enter your basic salary + DA: the employer NPS deduction is capped at a percentage of it.")
   }
   const chosen = recommended === "old" ? oldResult : newResult
-  if (chosen.balance >= rules.advanceTaxThreshold.value) {
+  // Advance tax is due when tax after TDS/TCS reaches the threshold. Resident seniors without
+  // business income don't pay advance tax at all.
+  const afterTds = chosen.totalTax - input.taxesPaid.tdsSalary - input.taxesPaid.tdsOther
+  if (input.ageGroup === "below60" && afterTds >= rules.advanceTaxThreshold.value && chosen.balance > 0) {
     notes.push(
-      "You still owe tax after TDS. Interest under sections 234B and 234C may apply, which this calculator doesn't add yet.",
+      "You owe tax that wasn't cut at source. If you didn't pay it as advance tax during the year, the portal adds interest (sections 234B and 234C), which this calculator doesn't include yet.",
     )
   }
   if (recommended === "old") {

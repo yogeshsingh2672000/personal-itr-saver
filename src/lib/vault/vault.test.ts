@@ -1,7 +1,10 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { emptyTaxInput } from "@/lib/tax/input"
+
 import { MemoryStorage } from "../../../test/memory-storage"
 import { deriveKey, newKdfParams, open, seal, WrongPassphraseError } from "./crypto"
+import { emptyYearData } from "./data"
 import { generateUserId, isUserId } from "./ids"
 import { getRecord, listRecords, refreshRecords } from "./storage"
 import {
@@ -112,8 +115,8 @@ describe("createUser and unlockUser", () => {
       ...vault.data,
       years: {
         "fy2025-26": {
-          input: { ...(await import("@/lib/tax/input")).emptyTaxInput(), ageGroup: "60to79" },
-          updatedAt: "2026-12-02T00:00:00.000Z",
+          ...emptyYearData(),
+          input: { ...emptyTaxInput(), ageGroup: "60to79" },
         },
       },
     })

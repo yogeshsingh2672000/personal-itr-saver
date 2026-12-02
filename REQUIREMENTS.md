@@ -1,6 +1,6 @@
 # Saving on ITR: Requirements
 
-Version 0.5, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
+Version 0.6, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
 
 ## Goal
 Make income tax return (ITR) filing easy for salaried employees and claim every legal tax saving, in whichever regime is cheaper.
@@ -65,7 +65,10 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 - Flags every difference, because mismatches are the main reason people get notices.
 
 ### 6. Filing guide
-- Gives screen-by-screen instructions that match the official portal.
+- Gives screen-by-screen instructions that match the official portal, with every value to enter and a copy button for each.
+- Works out the filing situation from today's date: on time (139(1)), late (139(4), new regime only, late fee) or revised (139(5), fee after 31 December). Says plainly when a deadline has passed.
+- Checks that ITR-1 fits, and says when another form is needed.
+- The user ticks off each screen as they go.
 - The user enters the values and submits the return themselves.
 
 ### 7. History
@@ -82,14 +85,14 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 
 ### 9. CSV backup
 - **Export:** downloads the logged-in user's data (all years) as a readable CSV that opens in Excel. A short note reminds you that the file isn't encrypted.
-- **Import:** loads a CSV backup into the logged-in user, for example on a new laptop.
+- **Import:** loads a CSV backup into the logged-in user, for example on a new laptop. It first shows what it found and every row it couldn't read, then replaces the data only when the user confirms.
 
 ## Look and feel
 - **Themes:** light and dark, switchable. The default follows the system setting.
 - **Engaging UI:** entering values should never feel boring. That means short steps, live tax and savings updates, plain-English help and subtle motion.
 - **Plain English with examples:** no legal wording. Every field explains what it is and where to find the number, and gives a worked example with numbers. The result explains every line of the calculation.
 - **Keyboard access:** the main flows work with the keyboard alone. The aim is most of WCAG 2.2 AA, not necessarily all of it.
-- **Responsive:** works on phones, tablets and desktops. On a phone, the tax summary stays visible in a bar at the bottom of the screen.
+- **Responsive:** works on phones, tablets and desktops. On a phone, the tax summary and the Back and Continue buttons stay in a bar at the bottom of the screen, so nobody has to scroll to move on.
 
 ## Out of scope for now
 - Direct e-filing through ERI, and generating an upload-ready ITR JSON file

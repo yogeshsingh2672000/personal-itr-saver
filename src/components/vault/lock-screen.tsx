@@ -207,7 +207,7 @@ function UnlockForm({
       </CardContent>
       <CardFooter className="flex-col items-stretch gap-3 px-6 sm:px-8">
         <p className="text-sm text-muted-foreground">
-          Forgot your passphrase? Nobody can recover it, not even us. Start fresh as a new user.
+          Forgot your passphrase? Nobody can recover it, not even us. Start fresh as a new user, then use Backup to restore your last CSV backup.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button variant="outline" onPress={onStartFresh}>
@@ -331,7 +331,7 @@ function CreateUserForm({ canGoBack, onBack }: { canGoBack: boolean; onBack: () 
             inputRef={confirmRef}
           />
           <Callout tone="warning" title="Write your passphrase down somewhere safe">
-            If you forget it, nobody can recover your data, not even us.
+            If you forget it, nobody can recover your data, not even us. Download a CSV backup from time to time (the Backup button at the top) so you can always start again.
           </Callout>
           {formError && (
             <p role="alert" className="text-sm text-destructive">

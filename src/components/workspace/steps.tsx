@@ -5,8 +5,10 @@ import {
   Briefcase,
   HandCoins,
   Home,
+  ListChecks,
   PiggyBank,
   Receipt,
+  ScanSearch,
   Sparkles,
   UserRound,
   type LucideIcon,
@@ -26,7 +28,16 @@ import type { ComputeResult } from "@/lib/tax/result"
 // example with numbers. Avoid legal wording; when a section number helps someone match their
 // Form 16, put it in brackets after the plain name.
 
-export type StepId = "about" | "salary" | "rent" | "other-income" | "deductions" | "taxes-paid" | "result"
+export type StepId =
+  | "about"
+  | "salary"
+  | "rent"
+  | "other-income"
+  | "deductions"
+  | "taxes-paid"
+  | "savings"
+  | "result"
+  | "guide"
 
 export const STEPS: { id: StepId; title: string; intro: string; icon: LucideIcon }[] = [
   {
@@ -69,10 +80,22 @@ export const STEPS: { id: StepId; title: string; intro: string; icon: LucideIcon
     icon: Receipt,
   },
   {
+    id: "savings",
+    title: "Savings finder",
+    intro: "Legal ways to pay less tax, based on what you did this year. Each one shows how much it saves.",
+    icon: ScanSearch,
+  },
+  {
     id: "result",
     title: "Your result",
     intro: "Both regimes side by side, with every step of the calculation.",
     icon: Sparkles,
+  },
+  {
+    id: "guide",
+    title: "Filing guide",
+    intro: "Screen-by-screen steps for the income tax portal, with every value to enter.",
+    icon: ListChecks,
   },
 ]
 
@@ -236,6 +259,11 @@ export function RentStep({ input, result, update }: StepProps) {
               ))}
             </SelectContent>
           </Select>
+          {input.hra.received === 0 && input.hra.rentPaid > 0 && (
+            <Callout title="No HRA in your salary?">
+              You can still save on rent under section 80GG. The Savings finder step works it out.
+            </Callout>
+          )}
           {input.hra.received > 0 && s.basicDa === 0 && (
             <Callout tone="warning">Add your basic pay in the Salary step so we can work out the tax-free part.</Callout>
           )}
@@ -328,13 +356,21 @@ export function DeductionsStep({ input, update }: StepProps) {
         description="Money you put into your NPS pension account yourself, not your employer's share. Up to ₹50,000, on top of the 80C limit."
         example="You paid ₹50,000 into NPS yourself in March → enter 50,000."
       />
-      <MoneyField
-        label="Health insurance for you, your spouse and children (80D)"
-        value={d.healthSelf}
-        onChange={(healthSelf) => patch("deductions", { healthSelf })}
-        description="Premiums you paid yourself (not your employer), plus up to ₹5,000 of health check-ups. Premiums paid in cash don't count. Limit ₹25,000, or ₹50,000 if you're 60 or older."
-        example="Family policy ₹18,000 + a ₹3,000 health check-up → enter 21,000."
-      />
+      <div className="flex flex-col gap-3">
+        <MoneyField
+          label="Health insurance for you, your spouse and children (80D)"
+          value={d.healthSelf}
+          onChange={(healthSelf) => patch("deductions", { healthSelf })}
+          description="Premiums you paid yourself (not your employer), plus up to ₹5,000 of health check-ups. Only check-ups can be paid in cash. Limit ₹25,000, or ₹50,000 if you or your spouse are 60 or older."
+          example="Family policy ₹18,000 + a ₹3,000 health check-up → enter 21,000."
+        />
+        <CheckboxField
+          isSelected={d.spouseSenior}
+          onChange={(spouseSenior) => patch("deductions", { spouseSenior })}
+        >
+          My spouse is 60 or older
+        </CheckboxField>
+      </div>
       <div className="flex flex-col gap-3">
         <MoneyField
           label="Health insurance for your parents (80D)"

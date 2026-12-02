@@ -6,12 +6,15 @@ import { ArrowLeft, ArrowRight, Check } from "lucide-react"
 import { Button as AriaButton, Form } from "react-aria-components"
 
 import { Button } from "@/components/ui/button"
-import { Progress, ProgressValue } from "@/components/ui/progress"
+import { Progress } from "@/components/ui/progress"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useVault } from "@/components/vault/vault-provider"
 import { TAX_YEAR_LABELS, type TaxInput, type TaxYearId } from "@/lib/tax/input"
 import { getYear, type VaultData, type YearData } from "@/lib/vault/data"
 
+import { GuideStep } from "./guide-step"
 import { ResultView } from "./result-view"
+import { SavingsStep } from "./savings-step"
 import {
   AboutStep,
   DeductionsStep,
@@ -23,12 +26,14 @@ import {
   type StepId,
   type StepProps,
 } from "./steps"
-import { LiveAnnouncement, MobileSummaryBar, SummaryPanel } from "./summary"
+import { LiveAnnouncement, MobileBar, SummaryPanel, type SavingsHint } from "./summary"
 import { useTaxResult } from "./use-tax-result"
 
 const YEAR: TaxYearId = "fy2025-26"
+const FORM_ID = "step-form"
 
-const STEP_BODIES: Record<Exclude<StepId, "result">, (props: StepProps) => ReactNode> = {
+/** Steps that are plain forms of fields. */
+const FORM_BODIES: Partial<Record<StepId, (props: StepProps) => ReactNode>> = {
   about: AboutStep,
   salary: SalaryStep,
   rent: RentStep,
@@ -41,6 +46,13 @@ function toStepId(value: string | undefined): StepId {
   return STEPS.find((step) => step.id === value)?.id ?? "about"
 }
 
+function nextLabel(id: StepId): string {
+  if (id === "savings") return "Find savings"
+  if (id === "result") return "See my result"
+  if (id === "guide") return "Filing guide"
+  return "Continue"
+}
+
 export function Workspace() {
   const { session } = useVault()
   if (!session) return null
@@ -51,10 +63,11 @@ function YearWorkspace({ data }: { data: VaultData }) {
   const { updateData } = useVault()
   const yearData = getYear(data, YEAR)
   const input = yearData.input
+  const hackerMode = data.settings.hackerMode
   const stepId = toStepId(yearData.step)
   const index = STEPS.findIndex((step) => step.id === stepId)
   const step = STEPS[index]
-  const { result, status } = useTaxResult(YEAR, input)
+  const { result, status } = useTaxResult(YEAR, input, hackerMode)
 
   const writeYear = useCallback(
     (change: (year: YearData) => YearData) =>
@@ -75,6 +88,24 @@ function YearWorkspace({ data }: { data: VaultData }) {
 
   const goTo = useCallback((id: StepId) => writeYear((year) => ({ ...year, step: id })), [writeYear])
 
+  const setHackerMode = useCallback(
+    (on: boolean) => updateData((current) => ({ ...current, settings: { ...current.settings, hackerMode: on } })),
+    [updateData],
+  )
+
+  const openSuggestion = useCallback(
+    (id: string) =>
+      writeYear((year) =>
+        year.openedSuggestions.includes(id) ? year : { ...year, openedSuggestions: [...year.openedSuggestions, id] },
+      ),
+    [writeYear],
+  )
+
+  const changeGuide = useCallback(
+    (change: Partial<YearData["guide"]>) => writeYear((year) => ({ ...year, guide: { ...year.guide, ...change } })),
+    [writeYear],
+  )
+
   // A new step starts at the top, with focus on its heading so screen readers announce it.
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -82,35 +113,99 @@ function YearWorkspace({ data }: { data: VaultData }) {
     headingRef.current?.focus({ preventScroll: true })
   }, [stepId])
 
-  const isResult = stepId === "result"
+  const isForm = stepId !== "result" && stepId !== "guide"
   const previous = STEPS[index - 1]
   const next = STEPS[index + 1]
-  const Body = isResult ? null : STEP_BODIES[stepId]
+
+  const found = result?.suggestions.filter((s) => s.kind === "found" && s.savingUpTo !== null && s.savingUpTo > s.savingNow) ?? []
+  const savingsHint: SavingsHint = {
+    count: found.length,
+    extra: found.reduce((sum, s) => sum + (s.savingUpTo ?? 0) - s.savingNow, 0),
+    onOpen: stepId === "savings" ? undefined : () => goTo("savings"),
+  }
+
+  const backButton = (className: string) =>
+    previous && (
+      <Button variant="outline" size="lg" className={cn("h-10 px-4", className)} onPress={() => goTo(previous.id)}>
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
+        Back
+      </Button>
+    )
+
+  const continueButton = (className: string) =>
+    next &&
+    (isForm ? (
+      <Button type="submit" form={FORM_ID} size="lg" className={cn("h-10 px-4", className)}>
+        {nextLabel(next.id)}
+        <ArrowRight data-icon="inline-end" aria-hidden="true" />
+      </Button>
+    ) : (
+      <Button size="lg" className={cn("h-10 px-4", className)} onPress={() => goTo(next.id)}>
+        {nextLabel(next.id)}
+        <ArrowRight data-icon="inline-end" aria-hidden="true" />
+      </Button>
+    ))
+
+  // On phones the same buttons live in the bottom bar, so this row shows from tablets up.
+  const inlineFooter = (
+    <div className="hidden items-center justify-between gap-3 border-t pt-5 md:flex">
+      {backButton("") ?? <span />}
+      {continueButton("")}
+    </div>
+  )
+
+  let body: ReactNode
+  const FormBody = FORM_BODIES[stepId]
+  if (FormBody) {
+    body = <FormBody input={input} result={result} update={update} />
+  } else if (stepId === "savings") {
+    body = (
+      <SavingsStep
+        input={input}
+        result={result}
+        update={update}
+        hackerMode={hackerMode}
+        onHackerMode={setHackerMode}
+        opened={yearData.openedSuggestions}
+        onOpen={openSuggestion}
+        goTo={goTo}
+      />
+    )
+  } else if (stepId === "result") {
+    body = <ResultView result={result} onEditSalary={() => goTo("salary")} />
+  } else {
+    body = <GuideStep year={YEAR} input={input} result={result} guideState={yearData.guide} onGuideChange={changeGuide} />
+  }
 
   return (
     <>
       <div
         className={cn(
           "mx-auto grid w-full max-w-6xl gap-6 px-4 pt-6 md:pb-10",
-          isResult
-            ? "pb-10 lg:grid-cols-[200px_minmax(0,1fr)]"
-            : "pb-28 md:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[200px_minmax(0,1fr)_280px]",
+          isForm
+            ? "pb-40 md:grid-cols-[minmax(0,1fr)_260px] lg:grid-cols-[200px_minmax(0,1fr)_280px]"
+            : "pb-28 lg:grid-cols-[200px_minmax(0,1fr)]",
         )}
       >
         <StepNav current={stepId} onSelect={goTo} />
 
         <section aria-labelledby="step-heading" className="flex min-w-0 flex-col gap-5">
           <div className="flex flex-col gap-3">
-            <Progress
-              value={index + 1}
-              minValue={0}
-              maxValue={STEPS.length}
-              valueLabel={`Step ${index + 1} of ${STEPS.length}`}
-              aria-label="Progress"
-              className="gap-2 lg:hidden"
-            >
-              <ProgressValue className="ml-0 text-xs" />
-            </Progress>
+            <div className="flex flex-col gap-2 lg:hidden">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-muted-foreground">
+                  Step {index + 1} of {STEPS.length}
+                </span>
+                <StepJump current={stepId} onSelect={goTo} />
+              </div>
+              <Progress
+                value={index + 1}
+                minValue={0}
+                maxValue={STEPS.length}
+                valueLabel={`Step ${index + 1} of ${STEPS.length}`}
+                aria-label="Progress"
+              />
+            </div>
             <div className="flex flex-col gap-1">
               <h1
                 id="step-heading"
@@ -124,45 +219,68 @@ function YearWorkspace({ data }: { data: VaultData }) {
             </div>
           </div>
 
-          {Body ? (
+          {isForm ? (
             <Form
+              id={FORM_ID}
               onSubmit={(event) => {
                 event.preventDefault()
                 if (next) goTo(next.id)
               }}
               className="flex flex-col gap-8"
             >
-              <Body input={input} result={result} update={update} />
-              <div className="flex items-center justify-between gap-3 border-t pt-5">
-                {previous ? (
-                  <Button variant="outline" size="lg" className="h-10 px-4" onPress={() => goTo(previous.id)}>
-                    <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-                    Back
-                  </Button>
-                ) : (
-                  <span />
-                )}
-                <Button type="submit" size="lg" className="h-10 px-4">
-                  {next?.id === "result" ? "See my result" : "Continue"}
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Button>
-              </div>
+              {body}
+              {inlineFooter}
             </Form>
           ) : (
-            <ResultView
-              result={result}
-              onBack={() => previous && goTo(previous.id)}
-              onEditSalary={() => goTo("salary")}
-            />
+            <div className="flex flex-col gap-8">
+              {body}
+              {inlineFooter}
+            </div>
           )}
         </section>
 
-        {!isResult && <SummaryPanel result={result} status={status} yearLabel={TAX_YEAR_LABELS[YEAR]} />}
+        {isForm && (
+          <SummaryPanel result={result} status={status} yearLabel={TAX_YEAR_LABELS[YEAR]} savingsHint={savingsHint} />
+        )}
       </div>
 
-      {!isResult && <MobileSummaryBar result={result} status={status} />}
+      <MobileBar
+        result={result}
+        status={status}
+        showTotals={isForm}
+        actions={
+          <>
+            {backButton(next ? "" : "flex-1")}
+            {continueButton("flex-1")}
+          </>
+        }
+      />
       <LiveAnnouncement result={result} />
     </>
+  )
+}
+
+/** On phones and tablets: a menu to jump straight to any step. */
+function StepJump({ current, onSelect }: { current: StepId; onSelect: (id: StepId) => void }) {
+  return (
+    <Select
+      aria-label="Jump to a step"
+      value={current}
+      onChange={(key) => {
+        if (key !== null) onSelect(key as StepId)
+      }}
+    >
+      <SelectTrigger className="h-8 max-w-[60vw] text-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {STEPS.map((step, i) => (
+          <SelectItem key={step.id} id={step.id} textValue={step.title}>
+            {i + 1}. {step.title}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "cn"
-import { ArrowLeft, Check, ChevronDown, Sparkles } from "lucide-react"
+import { Check, ChevronDown, Sparkles } from "lucide-react"
 
 import { Callout } from "@/components/callout"
 import { useCountUp } from "@/components/use-count-up"
@@ -133,15 +133,7 @@ function Headline({ result }: { result: ComputeResult }) {
   )
 }
 
-export function ResultView({
-  result,
-  onBack,
-  onEditSalary,
-}: {
-  result: ComputeResult | null
-  onBack: () => void
-  onEditSalary: () => void
-}) {
+export function ResultView({ result, onEditSalary }: { result: ComputeResult | null; onEditSalary: () => void }) {
   if (!result) {
     return (
       <div className="flex flex-col gap-4" aria-busy="true">
@@ -186,16 +178,6 @@ export function ResultView({
           ))}
         </section>
       )}
-      <Callout title="Coming next">
-        A savings finder that checks every legal deduction you can still claim, a screen-by-screen guide
-        for filing on the income tax portal, and CSV backup.
-      </Callout>
-      <div>
-        <Button variant="outline" size="lg" className="h-10 px-4" onPress={onBack}>
-          <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-          Back
-        </Button>
-      </div>
     </div>
   )
 }

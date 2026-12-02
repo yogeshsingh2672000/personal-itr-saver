@@ -58,7 +58,51 @@ export type YearRules = {
       rentAbovePercent: number
     }>
     surcharge: Cited<SurchargeBand[]>
+    /** 80GG: rent paid with no HRA. Least of perMonth × 12, percentOfIncome% of income, rent above rentAbovePercent% of income. */
+    sec80GG: Cited<{ perMonth: number; percentOfIncome: number; rentAbovePercent: number }>
+    /** 80DD (dependant) and 80U (self): flat amounts for 40%+ and 80%+ disability. */
+    sec80DD: Cited<{ disability: number; severe: number }>
+    sec80U: Cited<{ disability: number; severe: number }>
+    /** 80DDB: treatment of specified diseases. */
+    sec80DDB: Cited<{ normal: number; senior: number }>
+    /** 80EEA: extra home-loan interest for a first home. */
+    sec80EEA: Cited<number>
+    /** 80EEB: interest on an electric-vehicle loan. */
+    sec80EEB: Cited<number>
+    /** 24(b): pre-construction interest is spread over this many years. */
+    preConstructionInstalments: Cited<number>
+    /** 80D: preventive health check-ups, within the 80D limits. */
+    healthCheckupMax: Cited<number>
   }
+  /** Surcharge on dividend income is capped at this rate. */
+  dividendSurchargeCapBps: Cited<number>
+  /** Deadlines, late fees and ITR-1 limits for this year's return. Dates are ISO (YYYY-MM-DD), inclusive. */
+  filing: Cited<FilingRules>
   /** Interest under 234B applies when tax still due after TDS is at least this. */
   advanceTaxThreshold: Cited<number>
+}
+
+export type FilingRules = {
+  /** Last day for a return on time, section 139(1). */
+  dueDate: string
+  /** Last day for a belated return, section 139(4). Only the new regime is allowed. */
+  belatedBy: string
+  /** Last day for a revised return, section 139(5). */
+  revisedBy: string
+  /** Late fee for a belated return, section 234F. */
+  lateFee: { incomeLimit: number; small: number; large: number }
+  /** Fee for a revised return filed from this date on, section 234-I. */
+  revisionFee: { from: string; incomeLimit: number; small: number; large: number }
+  /** Days to e-verify after uploading. */
+  verifyWithinDays: number
+  /** ITR-1 is for total income up to this. */
+  itr1IncomeLimit: number
+  /** ITR-1 allows up to this many house properties. */
+  itr1HouseProperties: number
+  /** ITR-1 allows long-term gains on listed shares (112A) up to this. */
+  itr1LtcgLimit: number
+  /** ITR-1 allows agricultural income up to this. */
+  itr1AgriculturalLimit: number
+  /** The assessment year as the portal shows it, like "2026-27". */
+  assessmentYear: string
 }
