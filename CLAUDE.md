@@ -30,11 +30,11 @@ Before calling a change done, run `npm run typecheck`, `npm run lint` and `npm t
   - React Aria buttons use `onPress`, not `onClick`.
 - **lucide-react** for icons. Use the `cn` helper from `@/lib/utils`.
 - **Vitest 5** with Testing Library and jsdom.
+- **Zod** validates request bodies and the stored vault data.
+- **hash-wasm** provides Argon2id for the vault.
 - Chosen, but added only when first needed:
-  - **Zod** for request validation
   - **Motion** for animation
   - **pdfjs-dist** and **tesseract.js** for reading PDFs and OCR, on the server
-  - **hash-wasm** for Argon2id in the vault
 - **No database, no login, no server-side storage.**
 - Ask the user before adding any other dependency.
 
@@ -55,7 +55,11 @@ src/
   app/                  pages (UI) and api/ route handlers
   components/           app components, no tax logic
   components/ui/        shadcn/ui components
+  components/form/      field components (MoneyField, ChoiceCards, TextField)
+  components/vault/     lock screen, vault provider (autosave, auto-lock), session controls
+  components/workspace/ the step-by-step screens, live summary and result view
   lib/                  shared helpers that are safe in the browser (money, theme)
+  lib/tax/              input schema and result types shared by browser and server (no calculation)
   lib/vault/            browser-only encrypted storage
   server/
     rules/<year>/       tax rules data, one folder per financial year
@@ -138,7 +142,12 @@ The UI must feel polished and engaging, so entering numbers never feels like a c
 - **Indian number format.** Amounts are shown as ₹1,23,456, with lakh and crore for large values (₹12.5 lakh).
 - **Purposeful motion.** Keep animations short (under about 250ms), like counting up a newly found saving. Respect `prefers-reduced-motion`.
 - **Subtle celebrations.** Mark real milestones, like finishing a section or finding a saving, without overdoing it.
-- **Responsive.** Works from phone to desktop.
+- **Responsive.** Works from phone to desktop. Build phone first, then widen.
+  - Phone (below `md`): one column, progress bar on top, tax summary in a bar fixed to the bottom.
+  - Tablet (`md`): the summary moves to a side panel.
+  - Desktop (`lg`): the step list appears on the left as well.
+  - No sideways scrolling at 375px. Tap targets at least 40px tall.
+  - Check every screen at 375px, about 820px and 1440px wide, in both themes.
 - **English only.**
 
 ## Theme

@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 
+import { AppProviders } from "@/components/providers"
 import { ThemeSwitcher } from "@/components/theme-switcher"
+import { SessionControls } from "@/components/vault/session-controls"
 import { themeInitScript } from "@/lib/theme"
 import "./globals.css"
 
@@ -38,15 +40,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <header className="border-b">
-          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3">
-            <span className="font-heading text-base font-semibold">Saving on ITR</span>
-            <ThemeSwitcher />
-          </div>
-        </header>
-        <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
-          {children}
-        </main>
+        <AppProviders>
+          <header className="border-b">
+            <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3">
+              <span className="font-heading text-base font-semibold">Saving on ITR</span>
+              <div className="flex items-center gap-3">
+                <SessionControls />
+                <ThemeSwitcher />
+              </div>
+            </div>
+          </header>
+          <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
+            {children}
+          </main>
+        </AppProviders>
       </body>
     </html>
   )

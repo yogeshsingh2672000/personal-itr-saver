@@ -2,6 +2,8 @@
 
 Helps salaried employees in India file their income tax return with every legal saving, in whichever regime is cheaper. Data stays encrypted in each person's own browser.
 
+**Live app:** https://personal-itr-saver.vercel.app/
+
 - What the app does and why: [REQUIREMENTS.md](REQUIREMENTS.md)
 - How the code is organised and the rules for working on it: [CLAUDE.md](CLAUDE.md)
 

@@ -1,6 +1,6 @@
 # Saving on ITR: Requirements
 
-Version 0.3, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
+Version 0.4, updated 2 Dec 2026. The tech stack and coding rules are in `CLAUDE.md`.
 
 ## Goal
 Make income tax return (ITR) filing easy for salaried employees and claim every legal tax saving, in whichever regime is cheaper.
@@ -40,7 +40,10 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 
 ### 2. Tax calculation
 - Calculates both regimes every time and shows them side by side.
-- Recommends the cheaper regime.
+- Recommends the cheaper regime. When both cost the same, it recommends the new regime (it needs no investment proofs).
+- Shows a step-by-step breakdown for each regime, with the section behind each line.
+- Updates live as values are entered.
+- **Deadlines (FY 2025-26):** the old regime is only available on a return filed by the due date. A belated return (by 31 Dec 2026) is taxed under the new regime. A revised return can be filed until 31 Mar 2027.
 
 ### 3. Savings finder (at filing time only)
 - Finds every exemption, deduction, loss set-off and carry-forward the person can legally claim, based on what already happened during the year.
@@ -79,6 +82,7 @@ Make income tax return (ITR) filing easy for salaried employees and claim every 
 - **Themes:** light and dark, switchable. The default follows the system setting.
 - **Engaging UI:** entering values should never feel boring. That means short steps, live tax and savings updates, plain-English help and subtle motion.
 - **Keyboard access:** the main flows work with the keyboard alone. The aim is most of WCAG 2.2 AA, not necessarily all of it.
+- **Responsive:** works on phones, tablets and desktops. On a phone, the tax summary stays visible in a bar at the bottom of the screen.
 
 ## Out of scope for now
 - Direct e-filing through ERI, and generating an upload-ready ITR JSON file
